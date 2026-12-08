@@ -13,31 +13,32 @@ if old_score != "":
 
 win_lines = [
     "🎉 You win, " + player_name + "! You did a great job!",
-    "⚡ Sharp instinct, " + player_name + "! Right behind that gate!",
+    "⚡ Sharp instinct, " + player_name + "! Right behind that door!",
     "🔥 Clean pick, " + player_name + "! You nailed it!",
-    "🏆 Spot on, " + player_name + "! That gate was yours!"
+    "🏆 Spot on, " + player_name + "! That door was yours!"
 ]
 
 lose_lines = [
-    "😬 Stuck behind that gate, " + player_name + "! Better luck next time.",
-    "💨 Ouch, " + player_name + "! You got stuck with nothing there.",
-    "🚪 Jammed gate, " + player_name + "! Shake it off and try again.",
-    "😅 Stuck in a trap, " + player_name + "! Not the lucky gate this time."
+    "😬 Wrong door, " + player_name + "! Better luck next time.",
+    "💨 Ouch, " + player_name + "! Nothing behind that one.",
+    "🚪 Trap door, " + player_name + "! Shake it off and try again.",
+    "😅 Close one, " + player_name + "! Not the lucky door this time."
 ]
 
 bonus_win_lines = [
-    "🎉 Bonus win, " + player_name + "! Huge hit inside the triple gate!",
-    "💥 Jackpot, " + player_name + "! You cracked the bonus gate!"
+    "🎉 Bonus win, " + player_name + "! Huge hit on the triple door!",
+    "💥 Jackpot, " + player_name + "! You cracked the bonus round!"
 ]
 
 bonus_lose_lines = [
-    "😬 Stuck in the bonus gate, " + player_name + "! Back to regular gates.",
-    "💥 Got stuck on the bonus, " + player_name + "! Keep building those wins."
+    "😬 Wrong bonus door, " + player_name + "! Back to regular doors.",
+    "💥 Missed the bonus, " + player_name + "! Keep building those wins."
 ]
 
 score_history = []
 last_bonus_win = 0
 streak = 0
+loss_streak = 0
 shields = 0
 print("            [ PLAY ]")
 input("        Press Enter to start... ")
@@ -47,38 +48,39 @@ while True:
     if win_count > 0 and win_count % 3 == 0 and win_count != last_bonus_win:
         last_bonus_win = win_count
         correct_door = random.choice(["1", "2", "3"])
-        print("🔥 BONUS GATES! " + player_name + " | Score:", score, "| Streak:", streak, "| Shields:", shields)
-        print("      ( o_o )       [Gate 1]   [Gate 2]   [Gate 3]")
-        print("       /|\\")
-        print("       / \\")
-        choice = input("Choose gate 1, 2, or 3 (or q to quit): ")
+        print("🔥 BONUS ROUND! Wins:", win_count, "|", player_name, "| 🔥 Streak:", streak, "| Shields:", shields, "| Score:", score)
+        choice = input("Choose door 1, 2, or 3 (or q to quit): ")
         if choice == "q":
             break
+        elif choice == correct_door:
+            loss_streak = 0
+            streak = streak + 1
+            if streak % 2 == 0:
+                shields = shields + 1
+                print("🛡️ Shield earned!")
+            gain = 20
+            if streak >= 2:
+                gain = gain + 5
+                print("⚡ Streak boost active! +5 extra!")
+            score = score + gain
+            score_history.append(score)
+            print(random.choice(bonus_win_lines), "+" + str(gain), "score.")
         elif choice == "1" or choice == "2" or choice == "3":
-            if choice == "1":
-                print("      -->   [ ( o_o ) ]   [Gate 2]   [Gate 3]")
-            elif choice == "2":
-                print("      -->   [Gate 1]   [ ( o_o ) ]   [Gate 3]")
-            else:
-                print("      -->   [Gate 1]   [Gate 2]   [ ( o_o ) ]")
-
-            if choice == correct_door:
+            if loss_streak >= 2:
+                loss_streak = 0
                 streak = streak + 1
-                if streak % 2 == 0:
-                    shields = shields + 1
-                    print("🛡️ Shield earned inside the gate!")
                 gain = 20
                 if streak >= 2:
                     gain = gain + 5
-                    print("⚡ Streak boost active! +5 extra!")
                 score = score + gain
                 score_history.append(score)
-                print(random.choice(bonus_win_lines), "+" + str(gain), "score.")
+                print("🍀 Lucky save,", player_name + "! You turned it into a win! +" + str(gain), "score.")
             else:
+                loss_streak = loss_streak + 1
                 streak = 0
                 if shields > 0:
                     shields = shields - 1
-                    print("🛡️ Got stuck, but your shield broke you free (-5 blocked)!")
+                    print("🛡️ Shield blocked the -5 penalty!")
                 else:
                     score = score - 5
                     print(random.choice(bonus_lose_lines), "-5 score.")
@@ -86,36 +88,39 @@ while True:
             print("Type 1, 2, or 3.")
     else:
         correct_door = random.choice(["1", "2"])
-        print(player_name + " | Score:", score, "| Streak:", streak, "| Shields:", shields)
-        print("      ( o_o )       [Gate 1]     [Gate 2]")
-        print("       /|\\")
-        print("       / \\")
-        choice = input("Choose gate 1 or 2 (or q to quit): ")
+        print("Wins:", win_count, "|", player_name, "| 🔥 Streak:", streak, "| Shields:", shields, "| Score:", score)
+        choice = input("Choose door 1 or 2 (or q to quit): ")
         if choice == "q":
             break
+        elif choice == correct_door:
+            loss_streak = 0
+            streak = streak + 1
+            if streak % 2 == 0:
+                shields = shields + 1
+                print("🛡️ Shield earned!")
+            gain = 10
+            if streak >= 2:
+                gain = gain + 5
+                print("⚡ Streak boost active! +5 extra!")
+            score = score + gain
+            score_history.append(score)
+            print(random.choice(win_lines), "+" + str(gain), "score.")
         elif choice == "1" or choice == "2":
-            if choice == "1":
-                print("      -->   [ ( o_o ) ]     [Gate 2]")
-            else:
-                print("      -->   [Gate 1]     [ ( o_o ) ]")
-
-            if choice == correct_door:
+            if loss_streak >= 2:
+                loss_streak = 0
                 streak = streak + 1
-                if streak % 2 == 0:
-                    shields = shields + 1
-                    print("🛡️ Shield earned inside the gate!")
                 gain = 10
                 if streak >= 2:
                     gain = gain + 5
-                    print("⚡ Streak boost active! +5 extra!")
                 score = score + gain
                 score_history.append(score)
-                print(random.choice(win_lines), "+" + str(gain), "score.")
+                print("🍀 Lucky save,", player_name + "! You turned it into a win! +" + str(gain), "score.")
             else:
+                loss_streak = loss_streak + 1
                 streak = 0
                 if shields > 0:
                     shields = shields - 1
-                    print("🛡️ Got stuck, but your shield broke you free (-5 blocked)!")
+                    print("🛡️ Shield blocked the -5 penalty!")
                 else:
                     score = score - 5
                     print(random.choice(lose_lines), "-5 score.")
