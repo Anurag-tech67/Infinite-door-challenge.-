@@ -1,136 +1,248 @@
 import random
+import time
 
-player_name = input("Enter your name: ")
-old_score = input("Enter your previous score (or 0): ")
-score = 0
-if old_score != "":
-    valid = True
-    for c in old_score:
-        if c not in "0123456789":
-            valid = False
-    if valid:
-        score = int(old_score)
 
-win_lines = [
-    "🎉 You win, " + player_name + "! You did a great job!",
-    "⚡ Sharp instinct, " + player_name + "! Right behind that door!",
-    "🔥 Clean pick, " + player_name + "! You nailed it!",
-    "🏆 Spot on, " + player_name + "! That door was yours!"
-]
+class Color:
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+    CYAN = "\033[96m"
+    GREEN = "\033[92m"
+    YELLOW = "\033[93m"
+    RED = "\033[91m"
+    MAGENTA = "\033[95m"
 
-lose_lines = [
-    "😬 Wrong door, " + player_name + "! Better luck next time.",
-    "💨 Ouch, " + player_name + "! Nothing behind that one.",
-    "🚪 Trap door, " + player_name + "! Shake it off and try again.",
-    "😅 Close one, " + player_name + "! Not the lucky door this time."
-]
 
-bonus_win_lines = [
-    "🎉 Bonus win, " + player_name + "! Huge hit on the triple door!",
-    "💥 Jackpot, " + player_name + "! You cracked the bonus round!"
-]
+class StationBase:
+    def __init__(self, name, prior_wins=0):
+        self.name = name
+        self._wins = prior_wins
+        self._best_score = 0
+        self._history = []
 
-bonus_lose_lines = [
-    "😬 Wrong bonus door, " + player_name + "! Back to regular doors.",
-    "💥 Missed the bonus, " + player_name + "! Keep building those wins."
-]
+    def record_run(self, won, score, code):
+        if won:
+            self._wins += 1
+            self._history.append((code, score))
+        if score > self._best_score:
+            self._best_score = score
 
-score_history = []
-last_bonus_win = 0
-streak = 0
-loss_streak = 0
-shields = 0
-print("            [ PLAY ]")
-input("        Press Enter to start... ")
+    def stats(self):
+        return self._wins, self._best_score, list(self._history)
 
-while True:
-    win_count = len(score_history)
-    if win_count > 0 and win_count % 3 == 0 and win_count != last_bonus_win:
-        last_bonus_win = win_count
-        correct_door = random.choice(["1", "2", "3"])
-        print("🔥 BONUS ROUND! Wins:", win_count, "|", player_name, "| 🔥 Streak:", streak, "| Shields:", shields, "| Score:", score)
-        choice = input("Choose door 1, 2, or 3 (or q to quit): ")
-        if choice == "q":
-            break
-        elif choice == correct_door:
-            loss_streak = 0
-            streak = streak + 1
-            if streak % 2 == 0:
-                shields = shields + 1
-                print("🛡️ Shield earned!")
-            gain = 20
-            if streak >= 2:
-                gain = gain + 5
-                print("⚡ Streak boost active! +5 extra!")
-            score = score + gain
-            score_history.append(score)
-            print(random.choice(bonus_win_lines), "+" + str(gain), "score.")
-        elif choice == "1" or choice == "2" or choice == "3":
-            if loss_streak >= 2:
-                loss_streak = 0
-                streak = streak + 1
-                gain = 20
-                if streak >= 2:
-                    gain = gain + 5
-                score = score + gain
-                score_history.append(score)
-                print("🍀 Lucky save,", player_name + "! You turned it into a win! +" + str(gain), "score.")
-            else:
-                loss_streak = loss_streak + 1
-                streak = 0
-                if shields > 0:
-                    shields = shields - 1
-                    print("🛡️ Shield blocked the -5 penalty!")
+    def play_round(self):
+        raise NotImplementedError
+
+
+class LastSignalArcade(StationBase):
+    def __init__(self, name, prior_wins=0):
+        super().__init__(name, prior_wins)
+        self.win_lines = [
+            "📡 Signal restored! Rescue beacon is live.",
+            "⚡ Clean broadcast! The station hears you loud and clear.",
+            "🛰️ Override locked! Deep space picks up your call.",
+            "🏆 Transmission complete! You brought the signal back.",
+        ]
+        self.lose_lines = [
+            "💀 Static takes the line. Better luck next sector.",
+            "🌑 The signal fades into the dark. Try again.",
+            "🚨 Console went cold before the lock finished.",
+            "💨 Lost in the storm. Shake it off and relaunch.",
+        ]
+        self.scan_lines = [
+            "📡 Radar ping complete — tracking room telemetry.",
+            "🛰️ Sweep finished — faint signatures detected.",
+        ]
+        self.patch_lines = [
+            "🔧 Nanites sealed the fractures.",
+            "🛠️ Hull plates welded back into place.",
+        ]
+
+    def _make_code(self):
+        digits = random.sample("123456789", 4)
+        return "".join(digits)
+
+    def _clues(self, code):
+        total = sum(int(d) for d in code)
+        parity = "EVEN" if int(code[-1]) % 2 == 0 else "ODD"
+        return f"Starts {code[0]} / {parity} / Sum {total}"
+
+    def play_round(self):
+        difficulty = min(self._wins, 5)
+        fuel = max(4, 7 - difficulty // 2)
+        integrity = 100
+        signal = 15
+        combo = 0
+        score = 0
+
+        power = False
+        keycard = False
+        scanned = False
+
+        rooms = ["panel", "servers", "cabin"]
+        key_room = random.choice(["panel", "servers"])
+        code = self._make_code()
+        decoys = random.sample(["4829", "7315", "9064", "2581", "6193", "8472"], 2)
+        decoys = [c for c in decoys if c != code][:2]
+
+        print(f"{Color.BOLD}{Color.CYAN}📡 === THE LAST SIGNAL // SECTOR {self._wins + 1} ==={Color.RESET}")
+
+        while fuel > 0 and integrity > 0:
+            storm_room = random.choice(rooms)
+            print(
+                f"⛽ Fuel:{fuel} / 🛡️ Hull:{integrity}% / "
+                f"📶 Sig:{signal}% / 🔥 x{max(1, combo)} / ⭐ {score}"
+            )
+            print("🧭 [1]Panel / [2]Servers / [3]Cabin / [4]Scan / [5]Patch")
+            choice = input("Action: ").strip().lower()
+
+            if choice in ("4", "scan"):
+                fuel -= 1
+                scanned = True
+                print(
+                    f"{Color.CYAN}{random.choice(self.scan_lines)} "
+                    f"Key:{key_room.upper()} / Storm:{storm_room.upper()}{Color.RESET}"
+                )
+                continue
+
+            if choice in ("5", "patch"):
+                if score >= 15:
+                    score -= 15
+                    integrity = min(100, integrity + 30)
+                    fuel -= 1
+                    print(f"{Color.GREEN}{random.choice(self.patch_lines)} (+30% Hull){Color.RESET}")
                 else:
-                    score = score - 5
-                    print(random.choice(bonus_lose_lines), "-5 score.")
-        else:
-            print("Type 1, 2, or 3.")
-    else:
-        correct_door = random.choice(["1", "2"])
-        print("Wins:", win_count, "|", player_name, "| 🔥 Streak:", streak, "| Shields:", shields, "| Score:", score)
-        choice = input("Choose door 1 or 2 (or q to quit): ")
-        if choice == "q":
-            break
-        elif choice == correct_door:
-            loss_streak = 0
-            streak = streak + 1
-            if streak % 2 == 0:
-                shields = shields + 1
-                print("🛡️ Shield earned!")
-            gain = 10
-            if streak >= 2:
-                gain = gain + 5
-                print("⚡ Streak boost active! +5 extra!")
-            score = score + gain
-            score_history.append(score)
-            print(random.choice(win_lines), "+" + str(gain), "score.")
-        elif choice == "1" or choice == "2":
-            if loss_streak >= 2:
-                loss_streak = 0
-                streak = streak + 1
-                gain = 10
-                if streak >= 2:
-                    gain = gain + 5
-                score = score + gain
-                score_history.append(score)
-                print("🍀 Lucky save,", player_name + "! You turned it into a win! +" + str(gain), "score.")
-            else:
-                loss_streak = loss_streak + 1
-                streak = 0
-                if shields > 0:
-                    shields = shields - 1
-                    print("🛡️ Shield blocked the -5 penalty!")
+                    print(f"{Color.YELLOW}⚠️ Need 15 score to patch.{Color.RESET}")
+                continue
+
+            room_map = {
+                "1": "panel",
+                "panel": "panel",
+                "2": "servers",
+                "servers": "servers",
+                "3": "cabin",
+                "cabin": "cabin",
+            }
+            if choice not in room_map:
+                print(f"{Color.YELLOW}⚠️ Pick 1-5.{Color.RESET}")
+                continue
+
+            room = room_map[choice]
+            fuel -= 1
+            scanned = False
+
+            if room == storm_room:
+                print(f"{Color.RED}🌩️ Squall hits {room.upper()}!{Color.RESET}")
+                dodge = input("[d] Duck or [o] Overclock: ").strip().lower()
+                if dodge == "o":
+                    if random.random() < 0.65:
+                        signal = min(100, signal + 25)
+                        combo += 1
+                        score += 20 * combo
+                        print(f"{Color.MAGENTA}⚡ Overclock OK! +25% Sig / 🔥 x{combo}{Color.RESET}")
+                    else:
+                        integrity -= 35
+                        combo = 0
+                        print(f"{Color.RED}💥 Backfire! -35% Hull{Color.RESET}")
                 else:
-                    score = score - 5
-                    print(random.choice(lose_lines), "-5 score.")
-        else:
-            print("Type 1 or 2.")
+                    integrity -= 15
+                    combo = 0
+                    print(f"{Color.YELLOW}🛡️ Ducked! -15% Hull{Color.RESET}")
+
+            if integrity <= 0:
+                break
+
+            if room == "panel":
+                power = True
+                signal = min(100, signal + 15)
+                combo += 1
+                score += 10 * combo
+                if key_room == "panel" and not keycard:
+                    keycard = True
+                    print(f"{Color.GREEN}⚡ Power ON / 🔑 Keycard!{Color.RESET}")
+                else:
+                    print(f"{Color.GREEN}⚡ Power ON ({signal}%){Color.RESET}")
+
+            elif room == "servers":
+                signal = min(100, signal + 10)
+                if key_room == "servers" and not keycard:
+                    keycard = True
+                    combo += 1
+                    score += 15 * combo
+                    print(f"{Color.GREEN}🔑 Keycard found!{Color.RESET}")
+                else:
+                    print(f"{Color.CYAN}💾 {self._clues(code)}{Color.RESET}")
+
+            elif room == "cabin":
+                if power and keycard:
+                    options = [code, decoys[0], decoys[1]]
+                    random.shuffle(options)
+                    print(f"{Color.BOLD}📡 Codes: {', '.join(options)}{Color.RESET}")
+                    attempt = input("Enter 4-digit code: ").strip()
+                    if attempt == code:
+                        bonus = fuel * 25 + integrity + signal
+                        score += bonus
+                        self.record_run(True, score, code)
+                        time.sleep(0.2)
+                        print(
+                            f"{Color.GREEN}{Color.BOLD}{random.choice(self.win_lines)} "
+                            f"Score: {score}{Color.RESET}"
+                        )
+                        print()
+                        return True
+                    else:
+                        integrity -= 25
+                        combo = 0
+                        print(f"{Color.RED}🚫 Wrong code! -25% Hull{Color.RESET}")
+                else:
+                    missing = []
+                    if not power:
+                        missing.append("⚡PWR")
+                    if not keycard:
+                        missing.append("🔑KEY")
+                    print(f"{Color.YELLOW}🔒 Need: {' / '.join(missing)}{Color.RESET}")
+
+        self.record_run(False, score, code)
+        reason = "Hull breach" if integrity <= 0 else "No fuel"
+        print(
+            f"{Color.RED}{random.choice(self.lose_lines)} "
+            f"({reason}) / Code:{code} / Score:{score}{Color.RESET}"
+        )
+        print()
+        return False
+
+
+def print_intro_box():
+    print("+--------------------------------+")
+    print("|          INTRODUCTION          |")
+    print("| Restore power, get the keycard,|")
+    print("| crack the code, and send the   |")
+    print("| signal before fuel/hull ends.  |")
+    print("+--------------------------------+")
+
+
+def main():
+    name = input("Callsign: ").strip() or "Operator"
+    prior_raw = input("Previous wins (0 if new): ").strip()
+    prior_wins = int(prior_raw) if prior_raw.isdigit() else 0
+
+    game = LastSignalArcade(name, prior_wins)
+    print("      [ LAUNCH CONSOLE ]")
+    input("  Press Enter to jack in... ")
+    print()
+    print_intro_box()
     print()
 
-score_history.sort()
-print("Final score:", score)
-print("Wins recorded:", len(score_history))
-print("Sorted win scores:", score_history)
-if len(score_history) > 0:
-    print("Lowest recorded win score:", score_history[0])
+    while True:
+        game.play_round()
+        again = input("Again? (y/n): ").strip().lower()
+        print()
+        if again != "y":
+            wins, best, history = game.stats()
+            print(f"{Color.BOLD}🏁 {name}: Wins={wins} / Best={best}{Color.RESET}")
+            if history:
+                print("📜 History:", history)
+            break
+
+
+if __name__ == "__main__":
+    main()
